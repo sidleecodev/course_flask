@@ -333,6 +333,8 @@ def member_login():
     }
     return jsonify({"message" : "登入成功", "user": user}), 200
 
+init_db()
+
 if __name__ == "__main__":
     init_db()
     app.run(debug=True, port = 4002)
