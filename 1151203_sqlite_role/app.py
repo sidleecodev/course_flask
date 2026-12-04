@@ -399,7 +399,7 @@ def member_upadte_role(id):
 
     # 權限控管，避免非admin等級的人修改
     if login_user["role"] != "admin":
-        return jsonify({"error" : "沒有修改會員等級的權限"})
+        return jsonify({"error" : "沒有修改會員等級的權限"}), 403
 
     # 從前端接收資料(JSON)
     try:
@@ -412,20 +412,30 @@ def member_upadte_role(id):
     role = data.get("role")
 
     # 資料驗證
-    if role is not None and not isinstance(role, str):
-        return jsonify({"error": "role必須為文字格式"}), 400
+    if role not in ("admin", "member"):
+        return jsonify({"error": "role必須為admin或member"}), 400
 
     conn = sqlite3.connect('member.db')
     cursor = conn.cursor()
 
-    cursor.execute("SELECT username, role FROM users WHERE id = ?", (id,))
+    cursor.execute("SELECT id, username, role FROM users WHERE id = ?", (id,))
     row = cursor.fetchone()
 
-    if row[0] == "admin":
+    if row is None:
+        conn.close()
+        return jsonify({"error" : "查無此會員"}), 404
+
+    # 避免修改預設管理員
+    if row[1] == "admin":
+        conn.close()
         return jsonify({"error" : "不可以更改預設管理員的等級"}), 403
 
-    if row[1] == "admin" and login_user["id"] != 1:
-        return jsonify({"error" : "不可以更改預設管理員的等級"}), 403
+    # 避免其他同為admin階級的人，更改其他人的階級
+    if login_user["id"] !=  1:
+        conn.close()
+        return jsonify({"error" : "不可以更改其他人的等級"})
+
+    cursor.execute("UPDATE users SET role = ? WHERE id = ?", (role, row[0]))
 
     if cursor.rowcount == 0:
         conn.close()
@@ -453,7 +463,7 @@ def member_delete(id):
 
     # 權限控管
     if login_user["role"] != "admin" and login_user["id"] != id:
-        return jsonify({"error" : "沒有刪除其他會員的權限"})
+        return jsonify({"error" : "沒有刪除其他會員的權限"}), 403
     
     conn = sqlite3.connect('member.db')
     cursor = conn.cursor()
@@ -469,7 +479,7 @@ def member_delete(id):
     if row[0] == "admin":
         return jsonify({"error" : "不可以刪除預設管理員"}), 403
 
-    # 避免其他同為admin階級的人刪除預設管理員
+    # 禁止刪除其他具有admin等級的會員
     if row[1] == "admin" and login_user["id"] != id:
         return jsonify({"error" : "不可以刪除預設管理員"}), 403
 
@@ -487,7 +497,7 @@ def member_delete(id):
     return jsonify({
         "message" : "會員刪除成功",
         "id" : id
-    }), 200        
+    }), 200
 
 
 init_db()
