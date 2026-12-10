@@ -1,9 +1,11 @@
 from flask import Flask, jsonify, request
 from werkzeug.security import generate_password_hash, check_password_hash
+from flask_cors import CORS
 import sqlite3
 import uuid
 
 app = Flask(__name__)
+CORS(app)
 
 #自動建立資料庫
 def init_db():
@@ -502,4 +504,4 @@ def member_delete(id):
 
 init_db()
 if __name__ == "__main__":
-    app.run(debug=True, port = 4003)
+    app.run(host="0.0.0.0", debug=True, port = 4003)
