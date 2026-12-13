@@ -132,6 +132,25 @@ def info():
     return jsonify({"message" : "API運作正常", "login_user" : login_user})
 
 
+# 提前檢查帳號是否可用（註冊及管理員新增會員共用）
+@app.route('/member/check-username', methods=['GET'])
+def member_check_username():
+    username = request.args.get('username', '')
+    if not valid_username(username):
+        return jsonify(error='帳號限3～20位英文、數字或底線'), 400
+
+    with closing(connect_db()) as conn:
+        row = conn.execute(
+            'SELECT id FROM users WHERE username = ?', (username,)
+        ).fetchone()
+
+    available = row is None
+    return jsonify(
+        available=available,
+        message='此帳號可以使用' if available else '此帳號已經存在'
+    ), 200
+
+
 # 會員註冊 API /member POST
 @app.route('/member', methods=['POST'])
 def member_add():
